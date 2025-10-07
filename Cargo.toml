@@ -1,8 +1,18 @@
 [package]
-name = "edxlc"
+name = "EDProLight"
 version = "1.13.0"
-authors = ["Andrew Smith"]
+authors = ["Dark Raven Entertainment"]
 edition = "2018"
+
+# keep the lib crate name as 'edxlc' so main.rs compiles unchanged
+[lib]
+name = "edxlc"
+path = "src/lib.rs"
+
+# make the exe name EDProLight
+[[bin]]
+name = "EDProLight"
+path = "src/main.rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -24,4 +34,6 @@ enum-iterator = "0.7.0"
 winreg = "0.10"
 
 [build-dependencies]
-embed-resource = "1.6"
+winres = "0.1.12"
+
+

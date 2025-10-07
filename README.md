@@ -93,7 +93,7 @@ To use an alternative configuration file specify it as a command line argument:
 edxlc.exe C:\Path\To\My\config.toml
 ```
 
-By default the app reads the game control bindings from the `Custom.4.0.binds`
+By default the app reads the game control bindings from the `Custom.4.2.binds`
 bindings file used by Odyssey. You can use a different bindings file (e.g.
 `Custom.3.0.binds` for Horizons) by specifying the full path to the file in the
 `bindings` value in the `[files]` section of `config.toml`, e.g.
