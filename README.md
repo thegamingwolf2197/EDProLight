@@ -1,40 +1,51 @@
-Elite Dangerous X52 Pro Light Control – EDProLight
+# EDProLight
 
-EDProLight is a revived and updated version of the original EDXLC project.
-It is a companion app for Elite Dangerous that controls the button lights on your Saitek X52 Pro joystick so they reflect the current state of your ship in-game.
+**Elite Dangerous X52 Pro Light & MFD Control**
 
-At present, EDProLight provides the same functionality as the original EDXLC, but this fork will be maintained and expanded over time with new features and improvements.
+EDProLight is a revived and expanded fork of the original [EDXLC](https://github.com/andrewdsmith/edxlc) project.  
+It provides **real-time button lighting and MFD output** for the Saitek/Logitech **X52 Professional** joystick while playing *Elite Dangerous*.
 
-👉 Download the latest release ZIP, unzip, and run EDProLight.exe.
-The app runs in a console window. Exit with Ctrl+C or by closing the window.
+---
 
-Configuration
+## ✨ Features (v2.0.1)
 
-On first run the app creates a configuration file called edprolight.toml.
-Edit this file to change how the app behaves. Restart the app after making changes.
-To reset to defaults, simply delete the file.
+- **X52 Pro Lights**  
+  Button LEDs reflect the live state of your ship:
+  - Landing gear, cargo scoop, lights, FSD, silent running, night vision, etc.
+  - Configurable colors for *inactive, active, blocked, alert*.
+- **MFD Output**  
+  - Splash screen on launch (`EDProLight / Hello, CMDR / o7`).  
+  - Live page with:
+    - Cargo: current / capacity  
+    - Credits: instant balance updates (market, missions, repairs, bounties, exploration, carrier transfers, etc.)  
+    - Shields: UP / DOWN
+- **DirectOutput Service Integration**  
+  Talks directly to Logitech’s SaiDOutput service for reliable light & MFD control.
+- **Windows UI**  
+  - Small control panel to start/stop the SaiDOutput service.  
+  - Compact log window (only relevant events).  
+  - Links for [Discord](https://discord.gg/w54C4hzqc7) and [Donate](https://www.paypal.me/norseguardian).  
+  - **No more focus stealing** – the UI no longer minimizes or pops over other apps.
 
-Detected Ship States
-Landing gear deployed
-Cargo scoop open
-External lights activated
-Frame shift drive (FSD) charging
-Silent running activated
-Hardpoints deployed
-Night vision activated
+---
 
-Where a game control is bound to a joystick button, the corresponding X52 Pro button light will show:
-Inactive → Green (off)
-Active → Amber (on)
-Blocked → Red (off)
-Alert → Flashing amber
+## 🚀 Installation
 
-Example: FSD charging while mass-locked = Blocked.
-Example: Heat sinks while overheating = Alert.
+1. Install Logitech/Saitek **DirectOutput** (SaiDOutput) service with your X52 Pro drivers.
+2. [Download the latest release](https://github.com/thegamingwolf2197/EDProLight/releases).
+3. Unzip and run `EDProLight.exe`.
 
-When hardpoints are deployed or night vision is active, EDProLight switches to an alternative light configuration.
+The app will create a default config file (`edxlc.toml`).  
+Edit this to change bindings, colors, or modes.  
+Delete it to reset to defaults.
 
-Default Light Configurations (edprolight.toml)
+---
+
+## ⚙️ Configuration
+
+Example (`edxlc.toml`):
+
+```toml
 [default]
 inactive = ["off", "green"]
 active   = ["on", "amber"]
@@ -53,34 +64,18 @@ active   = ["on", "green"]
 blocked  = ["off", "off"]
 alert    = ["flash", "green-flash"]
 
-
-These extra sections (hardpoints-deployed, night-vision) are optional. If not present, defaults are used.
-
-Supported Modes
-
-For boolean lights:
-off
-on
-flash
-
-For RGB lights:
-off
-red
-amber
-green
-red-flash
-amber-flash
-green-flash
-
-plus combined flashing variants (red-amber-flash, amber-green-flash, etc.)
-
-Bindings
-
-By default EDProLight looks for the Odyssey Custom.4.2.binds file.
-To use a different bindings file (e.g. Horizons Custom.3.0.binds), update your config:
-
 [files]
-bindings = 'C:\Users\<You>\AppData\Local\Frontier Developments\Elite Dangerous\Options\Bindings\Custom.3.0.binds'
+bindings = 'C:\\Users\\<You>\\AppData\\Local\\Frontier Developments\\Elite Dangerous\\Options\\Bindings\\Custom.4.2.binds'
+⚠️ Use single quotes around Windows paths.
 
+📌 Notes
+MFD text auto-clips at 16 characters per line (hardware limit).
 
-⚠️ Important: use single quotes around the path.
+Fleet Carrier weekly upkeep and architect fees affect the carrier reserve, not CMDR wallet. Only CarrierBankTransfer events change the Credits balance.
+
+Exit with Ctrl+C in console or close the window.
+
+📄 License
+GPLv3 (same as original EDXLC).
+
+Dark Raven Entertainment — maintained fork of EDXLC
