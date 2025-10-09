@@ -100,16 +100,12 @@ impl Device {
         }
     }
 
-    /// Sets each input to specified status level. Repeated inputs with
-    /// different status levels are handled by using the highest value. The Light
-    /// for the input is looked up, as is the Light state for the status level.
+    /// Sets each input to specified status level.
     pub fn set_input_status_levels(
         &mut self,
         input_status_levels: Vec<(Input, StatusLevel)>,
         status_level_to_mode_mapper: &StatusLevelToModeMapper,
     ) {
-        // A hash mapping every light to the highest status level encountered.
-        // This creation could be moved into `new`.
         let mut light_highest_status_levels = HashMap::new();
 
         // Default all lights to inactive.
@@ -117,19 +113,16 @@ impl Device {
             light_highest_status_levels.insert(light, StatusLevel::Inactive);
         }
 
-        // Map given inputs to corresponding light and update the hash if the
-        // status level is higher. It should be entirely safe to call `unwrap`
-        // as we know we have an entry in the hash for every light.
+        // Reduce to highest status per light
         for (input, status_level) in input_status_levels {
             let light = light_for_input(input);
             let light_status_level = light_highest_status_levels.get_mut(&light).unwrap();
-
             if status_level > *light_status_level {
                 *light_status_level = status_level.clone();
             }
         }
 
-        // Update the list of lights that are in a mode that requires animation.
+        // Update the list of lights that are animated.
         self.animated_lights.clear();
 
         for (light, status_level) in &light_highest_status_levels {
@@ -145,16 +138,36 @@ impl Device {
         }
     }
 
-    /// Updates lights that have a state that is animated, e.g. flashing. This
-    /// needs to be called frequently for proper animation.
-    //
-    // Ideally the device would manage its own threading for animation but
-    // this would require state updates to be communicated asynchronously.
+    /// Updates lights that have a state that is animated (e.g., flashing).
     pub fn update_animated_lights(&self) {
         for light in &self.animated_lights {
             let light_mapping = self.lights.get(light).expect("Can't find light");
             light_mapping.update_state(&self.direct_output, &self.light_mode_to_state_mapper);
         }
+    }
+
+    // ---------- NEW: X52 Pro MFD helpers ----------
+
+    /// Clip to device limit (16 characters) and write a single MFD line.
+    pub fn set_mfd_line(&self, line_index: u32, text: &str) {
+        if line_index > 2 {
+            log::warn!("set_mfd_line: invalid line {}", line_index);
+            return;
+        }
+        let clipped = if text.chars().count() > 16 {
+            // clip by chars, not bytes
+            text.chars().take(16).collect::<String>()
+        } else {
+            text.to_string()
+        };
+        self.direct_output.set_string(line_index, &clipped);
+    }
+
+    /// Convenience: set all three lines.
+    pub fn set_mfd_lines(&self, l0: &str, l1: &str, l2: &str) {
+        self.set_mfd_line(0, l0);
+        self.set_mfd_line(1, l1);
+        self.set_mfd_line(2, l2);
     }
 }
 
@@ -206,12 +219,8 @@ pub enum BooleanLightMode {
 }
 
 impl BooleanLightMode {
-    /// Returns true if the mode requires animation, i.e. changes over time.
     fn is_animated(&self) -> bool {
-        match self {
-            Self::Flash => true,
-            _ => false,
-        }
+        matches!(self, Self::Flash)
     }
 }
 
@@ -223,8 +232,7 @@ pub enum RedAmberGreenLightMode {
     Red,
     Amber,
     Green,
-    // This variant is the same as `RedAmberFlash` but left in for backwards
-    // compatability with older configuration files.
+    // for backwards compatibility
     RedAmber,
     RedFlash,
     RedAmberFlash,
@@ -238,15 +246,14 @@ pub enum RedAmberGreenLightMode {
 }
 
 impl RedAmberGreenLightMode {
-    /// Returns true if the mode requires animation, i.e. changes over time.
     fn is_animated(&self) -> bool {
-        match self {
+        !matches!(
+            self,
             RedAmberGreenLightMode::Off
-            | RedAmberGreenLightMode::Red
-            | RedAmberGreenLightMode::Amber
-            | RedAmberGreenLightMode::Green => false,
-            _ => true,
-        }
+                | RedAmberGreenLightMode::Red
+                | RedAmberGreenLightMode::Amber
+                | RedAmberGreenLightMode::Green
+        )
     }
 }
 
@@ -265,16 +272,9 @@ impl LightMode {
     }
 }
 
-/// Common methods for interacting with light mapped to one or more device LEDs.
 trait LightMapping {
-    /// Returns true if the light's currently set mode is animated.
     fn is_animated(&self) -> bool;
-
-    /// Updates the light's mode.
     fn set_mode(&mut self, light_mode: LightMode);
-
-    /// Updates the mapped LEDs using the given `DirectOutput` object and based
-    /// on the current mode and the given `LightModeToStateMapper`.
     fn update_state(
         &self,
         direct_output: &DirectOutput,
@@ -282,7 +282,6 @@ trait LightMapping {
     );
 }
 
-/// The mapping of a light to a single device LED.
 struct BinaryLightMapping {
     led_id: Led,
     light_mode: BooleanLightMode,
@@ -311,15 +310,10 @@ impl LightMapping for BinaryLightMapping {
         direct_output: &DirectOutput,
         light_mode_to_state_mapper: &LightModeToStateMapper,
     ) {
-        light_mode_to_state_mapper.update_binary_light(
-            direct_output,
-            &self.light_mode,
-            self.led_id,
-        );
+        light_mode_to_state_mapper.update_binary_light(direct_output, &self.light_mode, self.led_id);
     }
 }
 
-/// The mapping of a light to a red-green pair of device LEDs.
 struct RedGreenLightMapping {
     red_led_id: Led,
     green_led_id: Led,
@@ -359,8 +353,7 @@ impl LightMapping for RedGreenLightMapping {
     }
 }
 
-/// Returns the Light that corresponds to a given input. Note that in some cases,
-/// specifically the T buttons, multiple inputs share an Light.
+/// Returns the Light that corresponds to a given input.
 fn light_for_input(input: Input) -> Light {
     match input {
         Input::Clutch => Light::Clutch,
@@ -369,16 +362,10 @@ fn light_for_input(input: Input) -> Light {
         Input::FireB => Light::FireB,
         Input::FireD => Light::FireD,
         Input::FireE => Light::FireE,
-        Input::PoV2Down => Light::PoV2,
-        Input::PoV2Left => Light::PoV2,
-        Input::PoV2Right => Light::PoV2,
-        Input::PoV2Up => Light::PoV2,
-        Input::T1 => Light::T1T2,
-        Input::T2 => Light::T1T2,
-        Input::T3 => Light::T3T4,
-        Input::T4 => Light::T3T4,
-        Input::T5 => Light::T5T6,
-        Input::T6 => Light::T5T6,
+        Input::PoV2Down | Input::PoV2Left | Input::PoV2Right | Input::PoV2Up => Light::PoV2,
+        Input::T1 | Input::T2 => Light::T1T2,
+        Input::T3 | Input::T4 => Light::T3T4,
+        Input::T5 | Input::T6 => Light::T5T6,
         Input::ZAxis => Light::Throttle,
     }
 }

@@ -29,9 +29,19 @@ type SetLedFn = unsafe extern "C" fn(
     dwValue: DWORD,
 ) -> HRESULT;
 
+// NEW: set string on the MFD
+type SetStringFn = unsafe extern "C" fn(
+    hDevice: DeviceHandle,
+    dwPage: DWORD,
+    dwIndex: DWORD,
+    cchValue: DWORD,
+    wszValue: *const wchar_t,
+) -> HRESULT;
+
 const FLAG_SET_AS_ACTIVE: DWORD = 1;
 
-const PLUGIN_NAME: &str = "EDXLC";
+// Updated branding
+const PLUGIN_NAME: &str = "EDProLight";
 const PAGE_ID: DWORD = 1;
 
 const REGISTRY_KEY_NAME: &str = r"DirectOutput";
@@ -39,28 +49,30 @@ const REGISTRY_KEY_PATH: &str = r"SOFTWARE\Logitech\DirectOutput";
 
 /// An instance of a safe wrapper around the Saitek DirectOutput library.
 pub struct DirectOutput {
-    // We have to continue to own the Library instance even though we never use
-    // it again so that it is not dropped and hence closed, which would
-    // invalidate the symbols loaded from it we want to use to call functions.
+    // Keep the Library alive so function symbols remain valid.
     #[allow(dead_code)]
     library: Library,
     initialize_fn: Symbol<InitializeFn>,
     enumerate_fn: Symbol<EnumerateFn>,
     add_page_fn: Symbol<AddPageFn>,
     set_led_fn: Symbol<SetLedFn>,
+    // NEW
+    set_string_fn: Symbol<SetStringFn>,
+
     device: DeviceHandle,
 }
 
 impl DirectOutput {
     /// Returns a new instance of the library loaded from its default
-    /// installation location. Panics is the library cannot be loaded, e.g. not
-    /// installed at the given location.
+    /// installation location. Panics if the library cannot be loaded.
     pub fn load() -> Self {
         let library = Self::load_library();
         let initialize_fn = Self::get_library_symbol(&library, b"DirectOutput_Initialize");
         let enumerate_fn = Self::get_library_symbol(&library, b"DirectOutput_Enumerate");
         let add_page_fn = Self::get_library_symbol(&library, b"DirectOutput_AddPage");
         let set_led_fn = Self::get_library_symbol(&library, b"DirectOutput_SetLed");
+        // NEW
+        let set_string_fn = Self::get_library_symbol(&library, b"DirectOutput_SetString");
 
         Self {
             library,
@@ -68,6 +80,7 @@ impl DirectOutput {
             enumerate_fn,
             add_page_fn,
             set_led_fn,
+            set_string_fn,
             device: std::ptr::null(),
         }
     }
@@ -108,10 +121,7 @@ impl DirectOutput {
     }
 
     /// Enumerates the connected Saitek devices and selects the last given
-    /// device. This wrapper does not give the ability to select a device by
-    /// type or id but could be extended to do so. For the purposes of this
-    /// project it is currently assuming that only X52Pro devices are attached,
-    /// which may not be true in general. Panics if the enumeration fails.
+    /// device (X52 Pro assumed). Panics if the enumeration fails.
     pub fn enumerate(&mut self) {
         extern "C" fn callback(device: DeviceHandle, target: &mut DirectOutput) {
             debug!("DirectOutput_Enumerate device = {:?}", device);
@@ -123,18 +133,14 @@ impl DirectOutput {
             debug!("DirectOutput_Enumerate result = {:?}", result);
 
             if result != 0 {
-                panic!("Could not enumerate dervices with DirectOutput");
+                panic!("Could not enumerate devices with DirectOutput");
             }
         }
     }
 
-    /// Adds a display page to the device. This method must be called after
-    /// `initialize` and before `set_led`. The underlying library supports
-    /// multiple display pages that can be switched between but this wrapper
-    /// creates a single page only. Panics if the addition fails.
+    /// Adds a display page to the device and sets it active. Panics on failure.
     pub fn add_page(&self) {
-        // Despite what the SDK documentation says, we have to pass in a non-null debug
-        // name or later calls fail with an error indicating the page is not active.
+        // Despite SDK docs, passing null name causes the page not to activate reliably.
         let debug_name = Self::win32_string(PLUGIN_NAME).as_ptr();
 
         unsafe {
@@ -147,9 +153,8 @@ impl DirectOutput {
         }
     }
 
-    /// Activates or deactives the LED with the given `id` on the joystick. The
-    /// `id` must be between 0 and 19 inclusive for the X52Pro. Panics if
-    /// setting the LED state fails, e.g. if given an invalid `id`.
+    /// Activates or deactivates the LED with the given `id` on the joystick.
+    /// Panics if setting the LED state fails.
     pub fn set_led(&self, id: u32, active: bool) {
         let value = if active { 1 } else { 0 };
         debug!("Setting LED {} to {}", id, value);
@@ -163,8 +168,23 @@ impl DirectOutput {
         }
     }
 
-    /// Given a native string `value` returns a Windows native "wide" string
-    /// suitable for passing to Windows-native code.
+    /// NEW: Set a line of text on the X52 Pro MFD (indices 0..=2).
+    /// Text will be clipped to 16 UTF-16 code units by the caller.
+    pub fn set_string(&self, index: u32, text: &str) {
+        let wide = Self::win32_string(text);
+        let len = (wide.len().saturating_sub(1)) as DWORD; // exclude trailing NUL
+        debug!("Setting MFD line {} = '{}' ({} chars)", index, text, len);
+
+        unsafe {
+            let result = (self.set_string_fn)(self.device, PAGE_ID, index, len, wide.as_ptr());
+            if result != 0 {
+                // Do not panic here—some devices don’t support strings; just log it.
+                debug!("DirectOutput_SetString returned {}", result);
+            }
+        }
+    }
+
+    /// Given a native string `value` returns a Windows wide string with trailing NUL.
     fn win32_string(value: &str) -> Vec<u16> {
         OsStr::new(value).encode_wide().chain(once(0)).collect()
     }

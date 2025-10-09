@@ -1,5 +1,124 @@
 # Changes
 
+## [2.0.1] - (Patch)
+### Fixed
+- **Credits:** MFD now updates instantly for *all credit-affecting events*, including:
+  - Market (buy/sell)
+  - Repairs, refuel, ammo, drones, SRVs
+  - Mission rewards, bounties, bonds, community goal rewards, vouchers, exploration data
+  - Shipyard and outfitting (buy/sell ships/modules)
+  - Odyssey gear buy/sell/upgrade
+  - Fines, rebuys, crew payments, taxi fees
+  - Carrier bank transfers
+- **UI behaviour:** The application window no longer forces itself on top of other programs or minimizes them when launched. It now runs quietly in the background until you bring it forward.
+- MFD page switching after splash now happens reliably and immediately.
+- Log panel is trimmed to show only relevant journal/service events (full debug still goes to console).
+
+### Changed
+- Internals refactored to a **two-phase journal scan**:  
+  Find the latest credits snapshot, then apply all deltas after that line for accurate balances.
+- Improved heuristics for ambiguous events using generic `Price` / `Amount` fields.
+
+### Notes
+- Fleet Carrier **weekly upkeep and architect costs** remain separate from CMDR wallet; only explicit **CarrierBankTransfer** events affect the CMDR balance.
+- MFD text continues to auto-clip at 16 characters per line.
+
+
+## [2.0.0] — 2025-10-09  
+
+### 🚀 Major Release  
+This is a major milestone release that brings **MFD support, code refactors, and stability fixes** together into a new baseline for EDProLight.  
+
+### ✨ New Features  
+- **Multi-Function Display (MFD) Support (X52 Pro):**  
+  - Full text output support for the X52 Pro’s built-in display.  
+  - Supports all three lines, clipped to 16 characters each.  
+  - New helper methods:  
+    - `set_mfd_line(line, text)` – update a single line.  
+    - `set_mfd_lines(l1, l2, l3)` – update all three lines at once.  
+  - **Launch splash message** on startup:  
+    ```
+    EDProLight
+    Hello, CMDR
+    o7
+    ```  
+
+- **Auto-detection of game journals (experimental):**  
+  - Attempts to locate Elite Dangerous *Journal* and *Status* files in common directories on Windows.  
+  - Falls back to `edxlc.toml` overrides if not found.  
+
+- **Sample Config Included:**  
+  - Bundled `edxlc.sample.toml` ships with releases.  
+  - First run will auto-generate `edxlc.toml` if missing.  
+
+### 🔧 Improvements  
+- Refactored `direct_output.rs` with safer UTF-16 handling and clearer page management.  
+- Fixed potential dangling string bug when adding DirectOutput pages.  
+- Updated branding from **EDXLC → EDProLight** across MFD and DirectOutput registration.  
+- Cleaner startup logging:  
+  - Now shows config file path in use.  
+  - Prints active mode summary earlier in initialization.  
+- Function signatures tightened to use references (`&Status`) where needed for consistency and correctness.  
+- Improved error messages when journal/status files aren’t found (with hints on how to enable Elite Dangerous journals).  
+
+### 🛠️ Developer Notes  
+- Consolidated `events` module imports to avoid duplication (`error[E0255]`).  
+- Bracing errors in `x52pro/device.rs` corrected, preventing build failures.  
+- Release artifact layout improved for distribution:  
+  - `EDProLight.exe`  
+  - `edxlc.sample.toml`  
+  - `LICENSE`, `README.md`, `changes.md`  
+
+### ⚠️ Notes  
+- MFD support is currently **X52 Pro only**. Other Saitek/Logitech devices may behave differently.  
+- Text longer than **16 characters per line** will be automatically clipped.  
+- Journal auto-detection is best effort — manual paths in `edxlc.toml` may still be required.  
+
+### Known Issues  
+- LED animations may briefly stutter if multiple journal events fire rapidly (cosmetic only).  
+- Auto-detect feature does not yet handle non-standard library paths on non-Windows platforms.  
+
+
+## [1.14.1] 
+
+### ✨ New Features  
+- **MFD Text Output (X52 Pro):**  
+  - Added support for writing text to the X52 Pro’s built-in Multi-Function Display.  
+  - Supports all three lines of the display, automatically clipped to 16 characters per line.  
+  - New helper methods:  
+    - `set_mfd_line(line, text)` – set a single line.  
+    - `set_mfd_lines(l1, l2, l3)` – set all three lines at once.  
+
+- **Launch Splash Message:**  
+  - On startup, the MFD now displays:  
+    ```
+    EDProLight
+    Hello, CMDR
+    o7
+    ```
+
+### 🔧 Improvements  
+- Fixed potential dangling string bug when adding a DirectOutput page.  
+- Refactored `direct_output.rs` for cleaner and safer UTF-16 handling.  
+- Updated branding from **EDXLC → EDProLight** for MFD and DirectOutput page registration.  
+
+### ⚠️ Notes  
+- MFD support is currently **X52 Pro only**. Other Saitek/Logitech devices may behave differently.  
+- Text longer than **16 characters per line** will be automatically clipped.  
+
+
+## Version 1.14.0 (EDProLight – 2025)
+- Project renamed to **EDProLight** (fork of EDXLC, now maintained by Dark Raven Entertainment).
+- Added **graphical user interface (GUI)** using egui/eframe – replaces console window.
+- Integrated **status log into UI** (showing Control, Journal, Lights, and DirectOutput states).
+- Added **DirectOutput service controls** (Start/Stop from the UI).
+- Journal logging simplified to show:
+  - Landed / Takeoff
+  - Frame Shift initiated / complete
+  - Location updates
+- Improved configuration handling – still uses `edxlc.toml` filename for compatibility.
+- Updated `README.md` and `LICENSE` to reflect new project ownership and features.
+
 ## Version 1.13
 
 - Add option to configuration file to specify location of bindings file
